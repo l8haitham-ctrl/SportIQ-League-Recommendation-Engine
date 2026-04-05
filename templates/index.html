@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SportIQ — League Recommendation Engine</title>
+<meta name="description" content="Browse upcoming and past football matches across Premier League, La Liga, and Ligue 1. Get personalized league recommendations powered by machine learning.">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=IBM+Plex+Mono:wght@400;600&family=Outfit:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">Sport<span>IQ</span></div>
+  <div class="header-right">
+    <span class="user-pill">session: <b>{{ user_id }}</b></span>
+    <button class="reco-pill" onclick="getRecommendation()">🎯 My Recommendation</button>
+  </div>
+</header>
+
+<!-- HERO -->
+<div class="hero">
+  <div class="hero-tag">// TheSportsDB · Live Match Data · Rsyslog Pipeline</div>
+  <h1>Your League<br><span>Starts Here</span></h1>
+  <p>Browse upcoming and past matches across Premier League, La Liga, and Ligue 1. Every interaction you make is captured as a structured event and sent to the recommendation pipeline.</p>
+</div>
+
+<!-- RECOMMENDATION BANNER -->
+<div class="reco-banner">
+  <div class="reco-banner-inner">
+    <div class="reco-banner-icon">🎯</div>
+    <div class="reco-banner-info">
+      <div class="reco-banner-label">// Your Recommended League</div>
+      <div class="reco-banner-league" id="bannerLeague" style="color:var(--gold)">—</div>
+      <div class="reco-banner-sub" id="bannerSub">Interact with matches to generate your recommendation</div>
+      <div class="reco-features" id="bannerFeatures"></div>
+    </div>
+    <div class="reco-banner-conf">
+      <svg class="conf-ring" width="64" height="64" viewBox="0 0 64 64">
+        <circle cx="32" cy="32" r="26" fill="none" stroke="#1E2540" stroke-width="5"/>
+        <circle id="confCircle" cx="32" cy="32" r="26" fill="none" stroke="#F59E0B"
+          stroke-width="5" stroke-linecap="round"
+          stroke-dasharray="163.4" stroke-dashoffset="163.4"/>
+        <text id="confText" x="32" y="32" fill="#F0F2FF" font-family="'Bebas Neue'" font-size="14"
+          text-anchor="middle" dominant-baseline="middle" transform="rotate(90 32 32)">—%</text>
+      </svg>
+    </div>
+  </div>
+</div>
+
+<!-- LEAGUE TABS -->
+<div class="league-tabs">
+  <div class="tab active-all" onclick="filterLeague('all', this)">
+    <div class="tab-dot" style="background:var(--gold)"></div>All Leagues
+  </div>
+  <div class="tab" onclick="filterLeague('Premier League', this)">
+    <div class="tab-dot" style="background:var(--epl)"></div>🏴 Premier League
+  </div>
+  <div class="tab" onclick="filterLeague('La Liga', this)">
+    <div class="tab-dot" style="background:var(--laliga)"></div>🇪🇸 La Liga
+  </div>
+  <div class="tab" onclick="filterLeague('Ligue 1', this)">
+    <div class="tab-dot" style="background:var(--ligue1)"></div>🇫🇷 Ligue 1
+  </div>
+</div>
+
+<!-- MATCHES -->
+<div class="matches-section" id="matchesSection">
+  <!-- Loading skeletons -->
+  <div class="loading-grid" id="loadingGrid">
+    <div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>
+    <div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>
+  </div>
+  <div id="matchesContainer"></div>
+</div>
+
+<!-- LEAGUE STANDINGS -->
+<div class="standings-section">
+  <div style="font-family:var(--mono);font-size:10px;letter-spacing:3px;text-transform:uppercase;
+    color:var(--muted);margin-bottom:16px;display:flex;align-items:center;gap:12px;">
+    📊 League Standings
+    <div style="flex:1;height:1px;background:var(--border)"></div>
+    <span style="font-size:9px;color:var(--muted)">Top 5 · Current Season</span>
+  </div>
+  <div class="standings-grid" id="standingsGrid">
+    <div class="standings-loading">Loading standings...</div>
+  </div>
+</div>
+
+<!-- RECOMMENDATION BLOCK -->
+<div class="reco-section">
+  <div style="font-family:var(--mono);font-size:10px;letter-spacing:3px;text-transform:uppercase;
+    color:var(--muted);margin-bottom:16px;display:flex;align-items:center;gap:12px;">
+    🎯 Recommendation Engine
+    <div style="flex:1;height:1px;background:var(--border)"></div>
+    <span style="font-size:9px;color:var(--muted)">Updates automatically as you interact</span>
+  </div>
+  <div class="reco-block">
+    <div class="reco-block-header">
+      <div class="live-dot"></div>
+      <div class="reco-block-title">Live Recommendation — based on your session interactions</div>
+      <span style="font-family:var(--mono);font-size:10px;color:var(--muted);margin-left:auto">
+        user: <b style="color:var(--green)">{{ user_id }}</b>
+      </span>
+    </div>
+    <div class="reco-block-body">
+
+      <!-- Col 1: Result -->
+      <div class="reco-col">
+        <div class="reco-col-label">Recommended League</div>
+        <div class="reco-big-league" id="recoBlockLeague" style="color:var(--gold)">—</div>
+        <div class="reco-confidence-bar">
+          <div class="reco-confidence-fill" id="recoBlockBar" style="width:0%;background:var(--gold)"></div>
+        </div>
+        <div class="reco-conf-text">Confidence: <b id="recoBlockConf">—</b></div>
+        <div style="margin-top:12px;font-size:11px;color:var(--muted);font-style:italic" id="recoBlockSource">
+          Interact with matches to generate a recommendation
+        </div>
+      </div>
+
+      <!-- Col 2: Recent interactions -->
+      <div class="reco-col">
+        <div class="reco-col-label">Your Recent Interactions</div>
+        <div class="reco-interactions" id="recoInteractions">
+          <div class="reco-empty">No interactions yet</div>
+        </div>
+      </div>
+
+      <!-- Col 3: Top features -->
+      <div class="reco-col">
+        <div class="reco-col-label">Top Contributing Features</div>
+        <div class="reco-features-list" id="recoFeatList">
+          <div class="reco-empty">No data yet</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- EVENT LOG -->
+<div class="log-section">
+  <div style="font-family:var(--mono);font-size:10px;letter-spacing:3px;text-transform:uppercase;
+    color:var(--muted);margin-bottom:16px;display:flex;align-items:center;gap:12px;">
+    Live Event Log
+    <div style="flex:1;height:1px;background:var(--border)"></div>
+  </div>
+  <div class="log-panel">
+    <div class="log-header">
+      <div class="log-title">
+        <div class="live-dot"></div>
+        Rsyslog Event Stream — UDP :514
+      </div>
+      <div class="log-stats">
+        <span>Total: <b id="totalCount">0</b></span>
+        <span>Views: <b id="viewCount">0</b></span>
+        <span>Favs: <b id="favCount">0</b></span>
+      </div>
+      <button class="btn-clear" onclick="clearLog()">Clear</button>
+    </div>
+    <div class="log-body" id="logFeed">
+      <div class="log-empty" id="emptyMsg">No events yet — click on any match to start logging</div>
+    </div>
+  </div>
+</div>
+
+<!-- RECOMMENDATION MODAL -->
+<div class="modal-overlay" id="recoModal">
+  <div class="modal">
+    <div class="modal-title">Your Recommendation</div>
+    <div class="modal-sub">Based on your interactions this session</div>
+    <div class="reco-result" id="recoResult">
+      <div style="color:var(--muted);font-size:13px">Loading...</div>
+    </div>
+    <button class="modal-close" onclick="closeModal()">Close</button>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"><span id="toastMsg"></span></div>
+
+<!-- Pass user_id from Jinja2 to JS as a global -->
+<script>window.SPORTIQ_USER_ID = "{{ user_id }}";</script>
+<script src="/static/js/app.js"></script>
+</body>
+</html>
